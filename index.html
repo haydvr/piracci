@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>IPFS File Vault</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+body {
+  background:#0b0f19;
+  color:#e5e7eb;
+  font-family:Arial, sans-serif;
+  padding:20px;
+}
+.card {
+  background:#111827;
+  padding:20px;
+  border-radius:10px;
+  margin-bottom:25px;
+  border:2px solid #1f2937;
+}
+button {
+  background:#4f46e5;
+  color:white;
+  border:none;
+  padding:12px 20px;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:16px;
+}
+button.secondary {
+  background:#374151;
+}
+input[type="file"] {
+  margin-top:10px;
+  font-size:16px;
+}
+.search {
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+  border-radius:6px;
+  border:1px solid #374151;
+  background:#0b0f19;
+  color:white;
+  font-size:16px;
+}
+.file-list {
+  max-height:60vh;
+  overflow-y:auto;
+  margin-top:10px;
+}
+.file-item {
+  display:flex;
+  justify-content:space-between;
+  padding:10px 0;
+  border-bottom:1px solid #1f2937;
+}
+.file-meta {
+  font-size:12px;
+  color:#9ca3af;
+}
+</style>
+</head>
+
+<body>
+
+<h1>IPFS File Vault</h1>
+
+<div class="card" style="border-color:#4f46e5;">
+  <h2 style="margin-top:0;">Upload to IPFS</h2>
+
+  <input type="file" id="fileInput">
+  <br><br>
+
+  <button id="uploadBtn">🚀 Upload to IPFS</button>
+
+  <div id="uploadStatus" style="margin-top:10px; font-size:14px;"></div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Uploaded Files</h2>
+
+  <input class="search" id="searchInput" placeholder="Search files...">
+
+  <div class="file-list" id="fileList"></div>
+</div>
+
+<script>
+// Local list of uploaded files (stored in memory)
+let files = [];
+
+// Upload to IPFS using nft.storage public endpoint
+async function uploadFile() {
+  const fileInput = document.getElementById("fileInput");
+  const status = document.getElementById("uploadStatus");
+
+  if (!fileInput.files.length) {
+    status.textContent = "No file selected.";
+    return;
+  }
+
+  const file = fileInput.files[0];
+  status.textContent = "Uploading to IPFS...";
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  try {
+    const res = await fetch("https://api.nft.storage/upload", {
+      method: "POST",
+      body: formData
+    });
+
+    const json = await res.json();
+
+    if (!json.ok) {
+      status.textContent = "Upload failed.";
+      return;
+    }
+
+    const cid = json.value.cid;
+    const url = `https://ipfs.io/ipfs/${cid}`;
+
+    files.push({
+      name: file.name,
+      cid: cid,
+      url: url,
+      size: file.size
+    });
+
+    status.textContent = "Uploaded!";
+    fileInput.value = "";
+    renderFiles();
+
+  } catch (err) {
+    status.textContent = "Upload error.";
+  }
+}
+
+// Render file list
+function renderFiles() {
+  const search = document.getElementById("searchInput").value.toLowerCase();
+  const fileList = document.getElementById("fileList");
+
+  fileList.innerHTML = "";
+
+  const filtered = files.filter(f => f.name.toLowerCase().includes(search));
+
+  filtered.forEach(file => {
+    const row = document.createElement("div");
+    row.className = "file-item";
+
+    const left = document.createElement("div");
+    left.innerHTML = `
+      <strong>${file.name}</strong><br>
+      <span class="file-meta">${(file.size/1024).toFixed(1)} KB</span>
+    `;
+
+    const btn = document.createElement("button");
+    btn.className = "secondary";
+    btn.textContent = "Open";
+    btn.onclick = () => window.open(file.url, "_blank");
+
+    row.appendChild(left);
+    row.appendChild(btn);
+    fileList.appendChild(row);
+  });
+}
+
+document.getElementById("uploadBtn").onclick = uploadFile;
+document.getElementById("searchInput").oninput = renderFiles;
+</script>
+
+</body>
+</html>
